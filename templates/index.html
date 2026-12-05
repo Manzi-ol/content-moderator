@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Content Moderator</title>
+  <style>
+    :root { --ink:#1f2937; --muted:#6b7280; --accent:#b91c1c; --line:#e5e7eb; --bg:#fafafa; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: system-ui, -apple-system, Segoe UI, sans-serif; color:var(--ink); background:var(--bg); }
+    header { max-width:900px; margin:0 auto; padding:44px 24px 8px; }
+    h1 { margin:0 0 8px; font-size:2.1rem; }
+    p.lead { margin:0; color:var(--muted); }
+    main { max-width:900px; margin:0 auto; padding:24px; }
+    textarea { width:100%; min-height:160px; padding:13px; border:1px solid var(--line); border-radius:10px; font:inherit; }
+    button { margin-top:10px; background:var(--accent); color:#fff; border:0; padding:11px 20px; border-radius:9px; font:inherit; font-weight:600; cursor:pointer; }
+    #status { color:#b91c1c; min-height:1.2em; margin:12px 0; }
+    .panel { background:#fff; border:1px solid var(--line); border-radius:12px; padding:18px; margin-top:12px; }
+    .action { font-size:1.4rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; }
+    .action.allow { color:#047857; } .action.review { color:#b45309; } .action.block { color:#b91c1c; }
+    .severity { color:var(--muted); margin:4px 0 12px; }
+    .cat { border-top:1px dashed var(--line); padding:10px 0; }
+    .cat strong { display:block; }
+    .cat .matches { color:#9a3412; font-size:.85rem; }
+    .disc { font-size:.8rem; color:var(--muted); margin-top:16px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Content Moderator</h1>
+    <p class="lead">Rule-based first pass with every category and match exposed.</p>
+  </header>
+  <main>
+    <textarea id="text" placeholder="Paste a comment, message or listing..."></textarea>
+    <button id="run">Moderate</button>
+    <div id="status"></div>
+    <div id="result"></div>
+    <p class="disc">{{ disclaimer }}</p>
+  </main>
+  <script>
+    const run = document.getElementById("run");
+    const result = document.getElementById("result");
+    const status = document.getElementById("status");
+    run.addEventListener("click", async () => {
+      status.textContent = "";
+      result.innerHTML = "";
+      const response = await fetch("/api/moderate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: document.getElementById("text").value })
+      });
+      const data = await response.json();
+      if (!response.ok) { status.textContent = data.error; return; }
+      const panel = document.createElement("div");
+      panel.className = "panel";
+      panel.innerHTML = "<div class='action " + data.action + "'></div><div class='severity'></div><div class='cats'></div><div class='disc'></div>";
+      panel.querySelector(".action").textContent = data.action;
+      panel.querySelector(".severity").textContent = "Severity " + data.severity + "/100 - " + (data.flagged ? "flagged" : "not flagged");
+      data.categories.forEach((cat) => {
+        const div = document.createElement("div");
+        div.className = "cat";
+        const title = document.createElement("strong");
+        title.textContent = cat.name + " - " + cat.severity;
+        const reason = document.createElement("div");
+        reason.textContent = cat.reason;
+        const matches = document.createElement("div");
+        matches.className = "matches";
+        matches.textContent = "Matches: " + cat.matches.join(", ");
+        div.append(title, reason, matches);
+        panel.querySelector(".cats").appendChild(div);
+      });
+      panel.querySelector(".disc").textContent = data.disclaimer;
+      result.appendChild(panel);
+    });
+  </script>
+</body>
+</html>
